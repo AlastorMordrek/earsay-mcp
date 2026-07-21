@@ -61,6 +61,8 @@ The install script will:
 4. Offer to add `earsay-mcp` to your PATH
 5. Show you the exact OpenCode configuration to use
 
+To uninstall: `./uninstall.sh`
+
 ### Requirements
 
 - Python 3.10, 3.11, or 3.12
