@@ -133,6 +133,16 @@ Restart OpenCode. The agent will now see these tools:
 
 ## Troubleshooting
 
+**First `voice_start` call is slow (15-30 seconds)?**
+
+The speech recognition engine has large compiled libraries. The first time the agent calls `voice_start`, it incurs a one-time cold-start delay as faster-whisper and onnxruntime load. Subsequent calls are instant.
+
+To pre-load everything before the agent tries, run this in a terminal:
+
+```bash
+earsay warmup
+```
+
 **Agent says "earsay not found" or "connection refused"?**
 
 EarSay itself is not running. The MCP server tries to auto-start it, but if `earsay` isn't on PATH, it can't. Install EarSay first:
