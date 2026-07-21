@@ -58,8 +58,12 @@ The install script will:
 1. Check that EarSay is installed (warns you if not)
 2. Find a compatible Python version (3.10, 3.11, or 3.12)
 3. Create a virtual environment and install dependencies
-4. Offer to add `earsay-mcp` to your PATH
+4. Ask whether to install `earsay-mcp` globally (default: yes)
 5. Show you the exact OpenCode configuration to use
+
+Answering yes creates a symlink in `~/.local/bin` and ensures that
+folder is on your PATH. Your OpenCode config can then use
+`"command": "earsay-mcp"`.
 
 To uninstall: `./uninstall.sh`
 

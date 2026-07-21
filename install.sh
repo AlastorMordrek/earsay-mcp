@@ -54,7 +54,7 @@ if ! command -v earsay &>/dev/null; then
 fi
 
 if [ ! -d ".venv" ]; then
-    echo "Creating virtual environment (a sandboxed Python workspace)..."
+    echo "Creating virtual environment..."
     $PYTHON -m venv .venv
 fi
 
@@ -82,109 +82,68 @@ echo "  tools like 'voice_start' and 'voice_get_new' that it can call"
 echo "  to listen to your microphone and read what you said."
 echo ""
 echo "For this to work, your AI tool needs to find the 'earsay-mcp'"
-echo "command. Choose how to make it reachable:"
+echo "command. Would you like to install it globally?"
+echo ""
+echo "  [Y] Yes — install globally (recommended, default)"
+echo "      Creates symlink in ~/.local/bin and ensures it's on your PATH."
+echo "      OpenCode config: \"command\": \"earsay-mcp\""
+echo ""
+echo "  [N] No — I'll manage it myself"
+echo "      Use the full path in your OpenCode config."
+echo "      OpenCode config: \"command\": \"$BIN_PATH\""
 echo ""
 
-echo "  ┌─────────────────────────────────────────────────────────────"
-echo "  │ [N] None — always use the full path (default, safest)"
-echo "  │"
-echo "  │     Nothing is changed on your system. In your OpenCode"
-echo "  │     config, you reference the exact file location."
-echo "  │"
-echo "  │     Your OpenCode config would use:"
-echo "  │       \"command\": \"$BIN_PATH\""
-echo "  ├─────────────────────────────────────────────────────────────"
-echo "  │ [P] Add to PATH — make earsay-mcp available everywhere"
-echo "  │"
-echo "  │     The install location is added to your shell's PATH."
-echo "  │     After this, OpenCode can find it by name alone."
-echo "  │"
-echo "  │     This session: works immediately."
-echo "  │     Future sessions: works automatically."
-echo "  │"
-echo "  │     Your OpenCode config would use:"
-echo "  │       \"command\": \"earsay-mcp\""
-echo "  ├─────────────────────────────────────────────────────────────"
-echo "  │ [B] Install binary — shortcut in ~/.local/bin"
-echo "  │"
-echo "  │     Creates a link in ~/.local/bin, a standard folder for"
-echo "  │     user-installed programs. If this folder is already on"
-echo "  │     your PATH, OpenCode will find it by name."
-echo "  │"
-echo "  │     Your OpenCode config would use:"
-echo "  │       \"command\": \"earsay-mcp\""
-echo "  └─────────────────────────────────────────────────────────────"
-echo ""
+read -r -p "Your choice [Y/n]: " raw
 
-read -r -p "Which option? [N/p/b]: " choice
+choice="$(echo "${raw:-y}" | tr '[:upper:]' '[:lower:]')"
 
-CMD_IN_CONFIG="$BIN_PATH"
-case "${choice:-N}" in
-    [Pp])
-        VENV_BIN="$SCRIPT_DIR/.venv/bin"
-        EXPORT_LINE="export PATH=\"$VENV_BIN:\$PATH\""
-
-        case "$(basename "${SHELL:-/bin/bash}")" in
-            zsh)
-                PROFILE="${ZDOTDIR:-$HOME}/.zshrc"
-                ;;
-            bash)
-                if [ "$OS" = "Darwin" ]; then
-                    PROFILE="$HOME/.bash_profile"
-                    [ -f "$PROFILE" ] || PROFILE="$HOME/.bashrc"
-                else
-                    PROFILE="$HOME/.bashrc"
-                    [ -f "$PROFILE" ] || PROFILE="$HOME/.bash_profile"
-                fi
-                ;;
-            *)
-                PROFILE="$HOME/.profile"
-                ;;
-        esac
-
-        if grep -qF "$EXPORT_LINE" "$PROFILE" 2>/dev/null; then
-            echo "Already in $PROFILE — skipping."
-        else
-            echo "" >> "$PROFILE"
-            echo "# Added by earsay-mcp installer ($(date))" >> "$PROFILE"
-            echo "$EXPORT_LINE" >> "$PROFILE"
-            echo "Added to $PROFILE"
-        fi
-
-        export PATH="$VENV_BIN:$PATH"
-        echo ""
-        echo "Done. 'earsay-mcp' is now available on $HOSTNAME."
-        CMD_IN_CONFIG="earsay-mcp"
-        ;;
-
-    [Bb])
+case "$choice" in
+    y|yes)
         BIN_DIR="$HOME/.local/bin"
         mkdir -p "$BIN_DIR"
         ln -sf "$BIN_PATH" "$BIN_DIR/earsay-mcp"
 
-        if [ "$OS" = "Darwin" ]; then
-            echo "Created: /Users/$USER/.local/bin/earsay-mcp -> $BIN_PATH"
-        else
-            echo "Created: $BIN_DIR/earsay-mcp -> $BIN_PATH"
+        echo ""
+        echo "Created: $BIN_DIR/earsay-mcp"
+
+        if [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
+            SHELL_NAME="$(basename "${SHELL:-/bin/bash}")"
+            EXPORT_LINE="export PATH=\"\$HOME/.local/bin:\$PATH\""
+
+            case "$SHELL_NAME" in
+                zsh)  PROFILE="${ZDOTDIR:-$HOME}/.zshrc" ;;
+                bash)
+                    if [ "$OS" = "Darwin" ]; then
+                        PROFILE="$HOME/.bash_profile"
+                        [ -f "$PROFILE" ] || PROFILE="$HOME/.bashrc"
+                    else
+                        PROFILE="$HOME/.bashrc"
+                        [ -f "$PROFILE" ] || PROFILE="$HOME/.bash_profile"
+                    fi
+                    ;;
+                *)    PROFILE="$HOME/.profile" ;;
+            esac
+
+            if grep -qF "$EXPORT_LINE" "$PROFILE" 2>/dev/null; then
+                echo "~/.local/bin already in $PROFILE — skipping."
+            else
+                echo "" >> "$PROFILE"
+                echo "# Added by earsay-mcp installer ($(date))" >> "$PROFILE"
+                echo "$EXPORT_LINE" >> "$PROFILE"
+                echo "Added ~/.local/bin to $PROFILE"
+            fi
+
+            export PATH="$BIN_DIR:$PATH"
         fi
 
-        if [[ ":$PATH:" == *":$BIN_DIR:"* ]]; then
-            echo ""
-            echo "'earsay-mcp' is on your PATH on $HOSTNAME."
-            CMD_IN_CONFIG="earsay-mcp"
-        else
-            echo ""
-            echo "~/.local/bin is not on your PATH yet."
-            echo "To fix this, add this line to your shell profile:"
-            echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
-            echo ""
-            echo "For now, use the full path in your config:"
-            CMD_IN_CONFIG="$BIN_PATH"
-        fi
+        echo ""
+        echo "'earsay-mcp' is now available on $HOSTNAME."
+        CMD_IN_CONFIG="earsay-mcp"
         ;;
 
     *)
-        echo "Using default: full path only (no system changes)."
+        echo ""
+        echo "Skipping global install. Use the full path in your config."
         CMD_IN_CONFIG="$BIN_PATH"
         ;;
 esac
@@ -212,10 +171,8 @@ echo "      \"command\": \"$CMD_IN_CONFIG\""
 echo '    }'
 echo '  }'
 echo ""
-echo "--------------------------------------------------"
-echo "If your file already has other MCP servers, just add the"
-echo "'earsay' entry inside the existing mcpServers block."
-echo "--------------------------------------------------"
+echo "  If your file already has other MCP servers, just add the"
+echo "  'earsay' entry inside the existing mcpServers block."
 echo ""
 echo "After restarting OpenCode, the agent will see 8 voice tools:"
 echo "  voice_start     — begin transcribing"
