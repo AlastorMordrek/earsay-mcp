@@ -1,6 +1,6 @@
 # EarSay MCP
 
-MCP server for [EarSay](https://github.com/your-org/earsay) — continuous voice-to-text for coding agents.
+MCP server for [EarSay](https://github.com/AlastorMordrek/earsay) — continuous voice-to-text for coding agents.
 
 Connects to a running EarSay transcription server and exposes voice input as MCP tools that any MCP-compatible agent (OpenCode, Claude, etc.) can use.
 
@@ -13,11 +13,29 @@ Connects to a running EarSay transcription server and exposes voice input as MCP
 
 ## Installation
 
+### Prerequisites
+
+earsay must be installed first:
+
 ```bash
-pip install earsay-mcp
+pipx install git+https://github.com/AlastorMordrek/earsay.git
 ```
 
-Requires [EarSay](https://github.com/your-org/earsay) to be installed separately.
+### Option 1: pipx (recommended, no clone needed)
+
+```bash
+pipx install git+https://github.com/AlastorMordrek/earsay-mcp.git
+```
+
+### Option 2: clone and run install script
+
+```bash
+git clone https://github.com/AlastorMordrek/earsay-mcp.git
+cd earsay-mcp
+./install.sh
+```
+
+The install script detects your Python version, creates a virtual environment, installs dependencies, and offers to add `earsay-mcp` to your PATH. It also shows the exact OpenCode config to use.
 
 ## Usage
 
@@ -74,8 +92,8 @@ The MCP server starts EarSay as a subprocess on first `voice_start` call, then t
 
 ## Requirements
 
-- Python 3.10+
-- EarSay installed (`pip install earsay`)
+- Python 3.10, 3.11, or 3.12
+- EarSay installed (see [Prerequisites](#prerequisites))
 - Working microphone
 
 ## License
