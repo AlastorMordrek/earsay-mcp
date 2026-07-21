@@ -1,33 +1,52 @@
 # EarSay MCP
 
-MCP server for [EarSay](https://github.com/AlastorMordrek/earsay) — continuous voice-to-text for coding agents.
+MCP server that connects your AI coding agent to [EarSay](https://github.com/AlastorMordrek/earsay) for real-time voice input.
 
-Connects to a running EarSay transcription server and exposes voice input as MCP tools that any MCP-compatible agent (OpenCode, Claude, etc.) can use.
+## What is this?
 
-## Features
+This is an **MCP server** — a bridge between EarSay (the voice transcription engine) and your AI coding agent (OpenCode, Claude, etc.).
 
-- **Start/stop/pause/resume** — full control over the transcription server
-- **Poll for new text** — call `voice_get_new` to check what the user said since last time
-- **Checkpoints** — mark what you've already read so you only get new content
-- **Status** — check if the server is listening, paused, or stopped
+When installed, your AI agent gains 8 new tools for voice input: it can start and stop transcription, read what you said, check for new text since last time, and manage the microphone — all through standard MCP tool calls.
+
+No need to fork your editor or install a plugin. This works with any MCP-compatible agent.
+
+## How it works
+
+```
+Your voice
+    │
+    ▼
+EarSay (faster-whisper)  ← listens to your mic, transcribes speech
+    │
+    ▼
+HTTP API (localhost:3009) ← exposes transcribed text
+    │
+    ▼
+earsay-mcp (this server) ← translates MCP tool calls into HTTP requests
+    │
+    ▼
+OpenCode / Claude / etc. ← AI agent sees voice_* tools and can use them
+```
+
+The MCP server auto-starts EarSay on the first `voice_start` call if it isn't already running. All subsequent tool calls talk to the same EarSay instance.
 
 ## Installation
 
 ### Prerequisites
 
-earsay must be installed first:
+EarSay must be installed and reachable on your PATH:
 
 ```bash
 pipx install git+https://github.com/AlastorMordrek/earsay.git
 ```
 
-### Option 1: pipx (recommended, no clone needed)
+### Option 1: pipx (recommended, one command)
 
 ```bash
 pipx install git+https://github.com/AlastorMordrek/earsay-mcp.git
 ```
 
-### Option 2: clone and run install script
+### Option 2: clone and run the install script
 
 ```bash
 git clone https://github.com/AlastorMordrek/earsay-mcp.git
@@ -35,13 +54,27 @@ cd earsay-mcp
 ./install.sh
 ```
 
-The install script detects your Python version, creates a virtual environment, installs dependencies, and offers to add `earsay-mcp` to your PATH. It also shows the exact OpenCode config to use.
+The install script will:
+1. Check that EarSay is installed (warns you if not)
+2. Find a compatible Python version (3.10, 3.11, or 3.12)
+3. Create a virtual environment and install dependencies
+4. Offer to add `earsay-mcp` to your PATH
+5. Show you the exact OpenCode configuration to use
+
+### Requirements
+
+- Python 3.10, 3.11, or 3.12
+- EarSay installed and working
+- Working microphone
 
 ## Usage
 
 ### With OpenCode
 
-Add to `~/.config/opencode/opencode.jsonc`:
+After installing, add this to your OpenCode config file.
+
+**macOS:** `~/Library/Application Support/OpenCode/opencode.jsonc`
+**Linux:** `~/.config/opencode/opencode.jsonc`
 
 ```jsonc
 {
@@ -53,18 +86,38 @@ Add to `~/.config/opencode/opencode.jsonc`:
 }
 ```
 
-The agent will see these tools:
+If you already have other MCP servers configured, add the `"earsay"` entry to your existing `mcpServers` block — don't create a duplicate.
 
-| Tool | Description |
+If you chose the "None" PATH option during install, use the full path instead:
+```jsonc
+"command": "/path/to/earsay-mcp/.venv/bin/earsay-mcp"
+```
+
+Restart OpenCode. The agent will now see these tools:
+
+| Tool | What it does |
 |------|-------------|
-| `voice_start` | Start the transcription server |
-| `voice_stop` | Stop the server |
-| `voice_pause` | Pause transcription |
-| `voice_resume` | Resume transcription |
-| `voice_get_text` | Get all transcribed text |
-| `voice_get_new` | Get text since last checkpoint |
-| `voice_set_checkpoint` | Mark text as read |
-| `voice_status` | Server status |
+| `voice_start` | Start transcription (or confirm it's already running) |
+| `voice_stop` | Stop transcription and release the microphone |
+| `voice_pause` | Temporarily release the microphone |
+| `voice_resume` | Start listening again after a pause |
+| `voice_get_text` | Get every word transcribed since the server started |
+| `voice_get_new` | Get only the text since your last checkpoint (what's new) |
+| `voice_set_checkpoint` | Mark the current position as "already read." Future `voice_get_new` calls skip text before this point |
+| `voice_status` | Check if the server is running, paused, or stopped |
+
+### Typical agent workflow
+
+```
+1. Agent calls voice_start   → "Server is listening"
+2. You speak into the mic    → "Refactor the auth module to use async"
+3. Agent calls voice_get_new → { text: "Refactor the auth module to use async" }
+4. Agent calls voice_set_checkpoint(at: 38) → marks text as read
+5. Agent processes your request
+6. Agent calls voice_get_new → { text: "" }  (nothing new yet)
+7. You speak again → "Also add error handling"
+8. Agent calls voice_get_new → { text: "Also add error handling" }
+```
 
 ### With Claude Desktop
 
@@ -78,23 +131,28 @@ The agent will see these tools:
 }
 ```
 
-## How It Works
+## Troubleshooting
 
+**Agent says "earsay not found" or "connection refused"?**
+
+EarSay itself is not running. The MCP server tries to auto-start it, but if `earsay` isn't on PATH, it can't. Install EarSay first:
+```bash
+pipx install git+https://github.com/AlastorMordrek/earsay.git
 ```
-Microphone → EarSay (faster-whisper) → HTTP API (localhost:3009)
-                                              ↑
-                                         earsay-mcp (stdio JSON-RPC)
-                                              ↑
-                                         OpenCode Agent (MCP client)
+
+**Agent says "port 3009 already in use"?**
+
+Another instance of EarSay is already running. Stop it:
+```bash
+earsay stop
 ```
 
-The MCP server starts EarSay as a subprocess on first `voice_start` call, then translates all MCP tool calls into HTTP requests to EarSay's API.
+**"No module named mcp"?**
 
-## Requirements
-
-- Python 3.10, 3.11, or 3.12
-- EarSay installed (see [Prerequisites](#prerequisites))
-- Working microphone
+The MCP Python SDK didn't install. Re-run the install script:
+```bash
+./install.sh
+```
 
 ## License
 
