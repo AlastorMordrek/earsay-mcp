@@ -42,9 +42,12 @@ if [ "$REMOVED" -eq 0 ]; then
     echo "Nothing to uninstall. EarSay MCP is not installed here."
 else
     echo ""
-    echo "EarSay MCP has been removed. Remove the 'earsay' entry from your"
-    echo "OpenCode config file manually if you no longer want it there."
+    echo "EarSay MCP has been removed."
     echo ""
+    echo "If you also want to remove earsay itself, run:"
+    echo "  ./uninstall.sh   (from the earsay repo directory)"
+    echo ""
+    echo "Also remove the 'earsay' entry from your OpenCode config file:"
     if [[ "$(uname -s)" == "Darwin" ]]; then
         echo "  ~/Library/Application Support/OpenCode/opencode.jsonc"
     else
